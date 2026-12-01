@@ -4,8 +4,27 @@ import { EXPAND } from "../lib/imagePool";
 import { modalTransition } from "../lib/animations";
 import type { PortfolioWork } from "../types";
 
+/**
+ * Ask the image host for a size that fits the tile (1-wide vs 2-wide, ~2x retina).
+ * img.jxue.ca stores public thumbnails beside the original as <id>.thumb-v1-{320,640}.webp
+ * (see image-hoster/server/src/images.js). Unsplash takes ?w=. Anything else passes through.
+ * ponytail: private images and pre-backfill uploads have no such file; onError falls back.
+ */
+function sizedSrc(src: string, span: string): string {
+  const wide = !span.includes("col-span-1");
+  if (src.includes("img.jxue.ca/i/public/"))
+    return src.replace(/\.[a-z0-9]+$/i, `.thumb-v1-${wide ? 640 : 320}.webp`);
+  if (!src.includes("images.unsplash.com")) return src;
+  const u = new URL(src);
+  u.searchParams.set("w", wide ? "800" : "400");
+  u.searchParams.delete("h");
+  return u.toString();
+}
+
 interface GridTileProps {
   work: PortfolioWork;
+  /** First-screen tile: load immediately at high priority. */
+  priority?: boolean;
   isHovered: boolean;
   isDimmed: boolean;
   onHover: (id: string) => void;
@@ -17,7 +36,7 @@ interface GridTileProps {
  * A single grid tile that expands into the gap on hover, revealing more of
  * the image without scaling. The expansion respects grid edges.
  */
-export const GridTile = memo(function GridTile({ work, isHovered, isDimmed, onHover, onUnhover, onSelect }: GridTileProps) {
+export const GridTile = memo(function GridTile({ work, priority, isHovered, isDimmed, onHover, onUnhover, onSelect }: GridTileProps) {
   const [expandEdges, setExpandEdges] = useState({ left: true, right: true });
 
   const handleEnter = (e: React.MouseEvent<HTMLElement>) => {
@@ -68,9 +87,14 @@ export const GridTile = memo(function GridTile({ work, isHovered, isDimmed, onHo
         >
           <motion.img
             layoutId={`portfolio-image-${work.id}`}
-            src={work.src}
+            src={sizedSrc(work.src, work.span)}
             alt={work.alt}
-            loading="lazy"
+            loading={priority ? "eager" : "lazy"}
+            fetchPriority={priority ? "high" : "auto"}
+            decoding="async"
+            onError={(e) => {
+              if (e.currentTarget.src !== work.src) e.currentTarget.src = work.src;
+            }}
             className="size-full object-cover"
             transition={modalTransition}
           />

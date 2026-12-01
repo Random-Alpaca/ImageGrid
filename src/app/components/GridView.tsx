@@ -20,8 +20,8 @@ const GRID_CLASSES =
  * Renders three consecutive iterations of the image pool in a SINGLE
  * continuous grid container.
  *
- * Because the `imagePool` is mathematically generated to have an exact total
- * area (multiple of 120) and ends with plenty of 1x1 filler tiles,
+ * Because the `imagePool` is laid out for the current column count with a
+ * flat bottom (see buildImagePool),
  * each iteration packs perfectly flat with NO ragged bottom.
  *
  * This means iteration 1 starts on a fresh row just like iteration 0,
@@ -74,9 +74,11 @@ export function GridView({ imagePool, isPaused, onSelect }: GridViewProps) {
   }, [imagePool]);
 
   const renderTiles = (pool: PortfolioWork[]) =>
-    pool.map((work) => (
+    pool.map((work, i) => (
       <GridTile
         key={work.id}
+        // drift starts at the middle iteration, so its first tiles are the first screen
+        priority={i >= imagePool.length && i < imagePool.length + 12}
         work={work}
         isHovered={hovered === work.id}
         isDimmed={hovered !== null && hovered !== work.id}

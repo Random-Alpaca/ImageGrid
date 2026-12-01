@@ -4,21 +4,21 @@ import type { PortfolioWork } from "../types";
 /** px the hovered tile grows into the 12px gap; leaves 4px margin. */
 export const EXPAND = 8;
 
-/** Fixed seed → layout is deterministic and stable across renders. */
-const SEED = 0x9e3779b9;
+/** Seeded once per page load: a fresh layout each visit, stable while you stay. */
+const SEED = Date.now() >>> 0;
 
-// Varied tile footprints, weighted so big tiles stay a minority and
-// grid-flow-dense still backfills cleanly.
-const SPAN_WEIGHTS = [
-  { span: "col-span-1 row-span-1", w: 40 },
-  { span: "col-span-2 row-span-1", w: 20 },
-  { span: "col-span-1 row-span-2", w: 20 },
-  { span: "col-span-2 row-span-2", w: 20 },
+// Tile footprints [w, h, weight]. Big tiles stay a minority; rare 3x2 / 2x3
+// "feature" tiles break the 1-2 cell rhythm.
+const SHAPES: [number, number, number][] = [
+  [1, 1, 38],
+  [2, 1, 18],
+  [1, 2, 18],
+  [2, 2, 16],
+  [3, 2, 5],
+  [2, 3, 5],
 ];
-const SPAN_TOTAL = SPAN_WEIGHTS.reduce((sum, s) => sum + s.w, 0);
 
 // ── Deterministic PRNG (mulberry32) ─────────────────────────────────
-// Same seed always yields the same sequence.
 function mulberry32(seed: number) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -28,68 +28,39 @@ function mulberry32(seed: number) {
   };
 }
 
-function pickSpan(rng: () => number): string {
-  let r = rng() * SPAN_TOTAL;
-  for (const s of SPAN_WEIGHTS) {
-    if (r < s.w) return s.span;
-    r -= s.w;
-  }
-  return SPAN_WEIGHTS[0].span;
-}
-
-function getSpanArea(span: string): number {
-  let w = 1, h = 1;
-  if (span.includes("col-span-2")) w = 2;
-  if (span.includes("row-span-2")) h = 2;
-  return w * h;
-}
-
 // ── Pool builder ────────────────────────────────────────────────────
-// Fill a dense grid from a small photo set, but break up the obvious
-// repetition: shuffle placement (no diagonal lattice) and randomize
-// tile sizes (no fixed rhythm).
+// Lays the tiles out ourselves for the actual column count: each tile goes
+// at the first empty cell, choosing a random shape that fits there. That is
+// exactly where CSS `grid-flow-dense` puts it (every earlier cell is already
+// taken), so the browser reproduces this layout.
 //
-// CRITICAL: To prevent grid layout "snaps" during infinite scrolling,
-// the generated layout must repeat perfectly. Since `grid-flow-dense`
-// packs items continuously, iteration 1 will only pack identically to
-// iteration 0 if iteration 0 leaves NO holes at its bottom.
-//
-// We ensure a perfectly flat bottom mathematically:
-// 1. Grid columns are 3, 6, 8, or 10. LCM = 120.
-// 2. We make the total area of the pool exactly 240 (a multiple of 120).
-// 3. We reserve the last 30 tiles strictly as 1x1 fillers. Because they
-//    are placed last, `grid-flow-dense` will use them to backfill any
-//    ragged holes left by larger tiles, perfectly flattening the bottom!
-
-export function buildImagePool(source: Photo[]): PortfolioWork[] {
+// Shapes are clipped to `rows`, so the pool ends on a perfectly flat bottom
+// with no filler tail. That flat bottom is what lets GridView repeat the pool
+// back-to-back for the infinite drift without a seam.
+export function buildImagePool(source: Photo[], cols: number): PortfolioWork[] {
   if (source.length === 0) return [];
   const rng = mulberry32(SEED);
   const n = source.length;
+  const rows = Math.round(240 / cols); // ~240 cells per loop at any width
 
-  const targetArea = 240;
-  const fillerArea = 30; // Last 30 cells will be guaranteed 1x1 fillers
-
-  const pool: PortfolioWork[] = [];
-  let currentArea = 0;
+  const filled = Array.from({ length: rows }, () => new Array<boolean>(cols).fill(false));
+  const fits = (r: number, c: number, w: number, h: number) => {
+    if (c + w > cols || r + h > rows) return false;
+    for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) if (filled[y][x]) return false;
+    return true;
+  };
 
   // Balanced remaining counts so every photo appears ~equally.
-  const counts = Array.from({ length: n }, () => Math.floor(150 / n) + 1);
-
-  const window = Math.min(1, n - 1);
+  const counts = new Array(n).fill(Math.floor(240 / n) + 1);
+  // Keep the same photo out of the last few picks so repeats don't cluster.
+  const window = Math.min(3, n - 1);
   const recent: number[] = [];
 
   const pickPhoto = () => {
-    const candidates: number[] = [];
-    for (let p = 0; p < n; p++) if (counts[p] > 0 && !recent.includes(p)) candidates.push(p);
-
-    if (candidates.length === 0) {
-      for (let p = 0; p < n; p++) if (counts[p] > 0) candidates.push(p);
-    }
-    if (candidates.length === 0) candidates.push(0);
-
-    let total = 0;
-    for (const p of candidates) total += counts[p];
-    let r = rng() * total;
+    let candidates = counts.map((_, p) => p).filter((p) => counts[p] > 0 && !recent.includes(p));
+    if (candidates.length === 0) candidates = counts.map((_, p) => p).filter((p) => counts[p] > 0);
+    if (candidates.length === 0) candidates = [0];
+    let r = rng() * candidates.reduce((s, p) => s + counts[p], 0);
     let pick = candidates[0];
     for (const p of candidates) {
       if (r < counts[p]) { pick = p; break; }
@@ -101,46 +72,35 @@ export function buildImagePool(source: Photo[]): PortfolioWork[] {
     return pick;
   };
 
-  let idCounter = 0;
+  const pool: PortfolioWork[] = [];
+  let lastBig = false;
 
-  // 1. Place random tiles until we are just short of the filler area
-  while (currentArea < targetArea - fillerArea) {
-    const photoIndex = pickPhoto();
-    const photo = source[photoIndex];
-    let span = pickSpan(rng);
-    let area = getSpanArea(span);
-
-    // If this tile exceeds our random allocation, downgrade it or skip it
-    if (currentArea + area > targetArea - fillerArea) {
-      span = "col-span-1 row-span-1";
-      area = 1;
-      if (currentArea + area > targetArea - fillerArea) {
-        continue;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (filled[r][c]) continue;
+      // No two big tiles back-to-back: avoids stacked-block lattices.
+      const options = SHAPES.filter(([w, h]) => fits(r, c, w, h) && !(lastBig && w * h >= 4));
+      let roll = rng() * options.reduce((s, o) => s + o[2], 0);
+      let [w, h] = options[0]; // 1x1 always fits
+      for (const [ow, oh, weight] of options) {
+        if (roll < weight) { w = ow; h = oh; break; }
+        roll -= weight;
       }
+      for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) filled[y][x] = true;
+      lastBig = w * h >= 4;
+
+      const photo = source[pickPhoto()];
+      pool.push({
+        ...photo,
+        alt: photo.alt ?? photo.title,
+        span: `col-span-${w} row-span-${h}`,
+        id: `${photo.title}-${pool.length}`,
+      });
     }
-
-    pool.push({
-      ...photo,
-      alt: photo.alt ?? photo.title,
-      span,
-      id: `${photo.title}-${idCounter++}`,
-    });
-    currentArea += area;
-  }
-
-  // 2. Fill the rest of the target area EXCLUSIVELY with 1x1 tiles
-  // These will backfill any ragged holes in the grid layout, leaving a perfectly flat bottom.
-  while (currentArea < targetArea) {
-    const photoIndex = pickPhoto();
-    const photo = source[photoIndex];
-    pool.push({
-      ...photo,
-      alt: photo.alt ?? photo.title,
-      span: "col-span-1 row-span-1",
-      id: `${photo.title}-${idCounter++}`,
-    });
-    currentArea += 1;
   }
 
   return pool;
 }
+
+// Tailwind only ships classes it sees as literals; keep these in the bundle.
+// col-span-1 col-span-2 col-span-3 row-span-1 row-span-2 row-span-3
