@@ -21,13 +21,13 @@ interface GridViewProps {
 const GAP = 12;
 /** Upward drift (px/s) while nobody is hovering, dragging or flinging. */
 const DRIFT_SPEED = 40;
-/** Each wheel/trackpad pixel adds this much coasting speed (px/s); same as the old drift boost. */
-const WHEEL_GAIN = 0.5;
+/** Each wheel/trackpad pixel adds this much coasting speed (px/s). Glide distance = WHEEL_GAIN / DECAY_RATE per pixel. */
+const WHEEL_GAIN = 8;
 /** How fast that coasting dies away (per second); higher = shorter glide. */
-const DECAY_RATE = 3;
-/** Softer drag fling than Motion's default. */
-const DRAG_TRANSITION = { power: 0.3, timeConstant: 350 };
-const KEY_EASE = { duration: 0.45, ease: [0.2, 0.8, 0.2, 1] as const };
+const DECAY_RATE = 10;
+/** A short, quick drag fling. */
+const DRAG_TRANSITION = { power: 0.4, timeConstant: 200 };
+const KEY_EASE = { duration: 0.25, ease: [0.2, 0.8, 0.2, 1] as const };
 const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [1, 0],
   ArrowRight: [-1, 0],
