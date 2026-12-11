@@ -3,13 +3,6 @@ import { fetchPhotos, staticPhotos, type Photo } from "../../photoStore";
 import { buildImagePool } from "../lib/imagePool";
 import type { PortfolioWork } from "../types";
 
-// Must match GRID_CLASSES in GridView (Tailwind md/lg/xl → 6/8/10 cols).
-const gridCols = () =>
-  matchMedia("(min-width: 1280px)").matches ? 10
-  : matchMedia("(min-width: 1024px)").matches ? 8
-  : matchMedia("(min-width: 768px)").matches ? 6
-  : 3;
-
 const UNCATEGORIZED = "Uncategorized";
 const photoPortfolios = (p: Photo): string[] =>
   p.portfolios && p.portfolios.length > 0 ? p.portfolios : [UNCATEGORIZED];
@@ -51,14 +44,7 @@ export function usePhotos() {
     [photoList, hidden],
   );
 
-  const [cols, setCols] = useState(gridCols);
-  useEffect(() => {
-    const onResize = () => setCols(gridCols());
-    addEventListener("resize", onResize);
-    return () => removeEventListener("resize", onResize);
-  }, []);
-
-  const imagePool = useMemo(() => buildImagePool(filteredPhotos, cols), [filteredPhotos, cols]);
+  const imagePool = useMemo(() => buildImagePool(filteredPhotos), [filteredPhotos]);
 
   const listPool = useMemo<PortfolioWork[]>(() =>
     filteredPhotos.map((photo, i) => ({

@@ -12,7 +12,7 @@ export function TopScrim({ expanded }: TopScrimProps) {
   return (
     <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-col">
       <motion.div
-        className="w-full bg-black"
+        className="w-full bg-background"
         initial={{ height: 55 }}
         animate={{ height: expanded ? 200 : 55 }}
         transition={{
@@ -20,7 +20,7 @@ export function TopScrim({ expanded }: TopScrimProps) {
           ease: [0.2, 0.8, 0.2, 1],
         }}
       />
-      <div className="h-[85px] w-full bg-gradient-to-b from-black to-transparent" />
+      <div className="h-[85px] w-full bg-gradient-to-b from-background to-transparent" />
     </div>
   );
 }

@@ -4,6 +4,7 @@
 .glass-pane {
   position: relative;
   border-radius: 0;
-  background: #111;
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: var(--card);
+  color: var(--card-foreground);
+  border: 1px solid var(--glass-border-color);
 }

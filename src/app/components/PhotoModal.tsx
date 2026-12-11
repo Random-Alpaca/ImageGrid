@@ -175,8 +175,8 @@ export function PhotoModal({ selected, isClosing, exif, onClose }: PhotoModalPro
   }, [onClose, updateProgress]);
 
   const backdropBg = isDesktop
-    ? `rgba(0,0,0, ${(1 - overscrollProgress) * 0.55})`
-    : "rgba(0,0,0,0)";
+    ? `color-mix(in srgb, var(--background) ${(1 - overscrollProgress) * 55}%, transparent)`
+    : "transparent";
 
   return (
     <AnimatePresence>
@@ -212,7 +212,7 @@ export function PhotoModal({ selected, isClosing, exif, onClose }: PhotoModalPro
               <AnimatePresence>
                 {!isClosing && (
                   <motion.div
-                    className="pointer-events-none absolute inset-0 ring-1 ring-white/15"
+                    className="pointer-events-none absolute inset-0 ring-1 ring-foreground/15"
                     initial={{ opacity: 0 }}
                     animate={{
                       opacity: 1,
@@ -257,23 +257,22 @@ export function PhotoModal({ selected, isClosing, exif, onClose }: PhotoModalPro
                   >
                     <button
                       onClick={onClose}
-                      className="mb-7 ml-auto grid size-10 place-items-center rounded-full bg-white/10 transition hover:bg-white/20"
+                      className="mb-7 ml-auto grid size-10 place-items-center rounded-full bg-foreground/10 transition hover:bg-foreground/20"
                     >
                       <X className="size-5" />
                     </button>
                     <h3
-                      className="text-5xl font-medium leading-[0.95] tracking-[-0.02em]"
-                      style={{ textShadow: "0 1px 12px rgba(0,0,0,0.6)" }}
+                      className="text-5xl font-medium leading-[0.95] tracking-[-0.02em] dark:[text-shadow:0_1px_12px_rgba(0,0,0,0.6)]"
                     >
                       {selected.title}
                     </h3>
-                    <p className="mt-6 leading-7 text-white/75">{selected.caption}</p>
+                    <p className="mt-6 leading-7 text-foreground/75">{selected.caption}</p>
                     {exif && <ExifDetails exif={exif} />}
 
                     {/* Overscroll close indicator — sits at the very bottom */}
                     <div className="mt-10 flex justify-center pb-2">
                       <CircleX
-                        className="size-8 text-white/60 transition-transform"
+                        className="size-8 text-foreground/60 transition-transform"
                         style={{
                           opacity: overscrollProgress,
                           transform: `scale(${0.6 + overscrollProgress * 0.4})`,
