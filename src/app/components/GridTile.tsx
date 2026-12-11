@@ -39,14 +39,14 @@ interface GridTileProps {
  * the image without scaling. The canvas has no edges, so it grows on all sides.
  */
 export const GridTile = memo(function GridTile({ work, priority, style, isHovered, isDimmed, onHover, onUnhover, onSelect }: GridTileProps) {
-  const handleEnter = () => onHover(work.id);
 
   return (
     <motion.button
       key={work.id}
-      onMouseEnter={handleEnter}
-      onMouseLeave={onUnhover}
-      onFocus={handleEnter}
+      data-tile={work.id}
+      // Mouse hover is tracked by GridView (only real pointer movement counts).
+      // Focus counts only from the keyboard, so a clicked tile doesn't stay paused.
+      onFocus={(e) => e.currentTarget.matches(":focus-visible") && onHover(work.id)}
       onBlur={onUnhover}
       onClick={() => onSelect(work)}
       style={{ ...style, zIndex: isHovered ? 20 : 1 }}

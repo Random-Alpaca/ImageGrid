@@ -114,6 +114,7 @@ export function GridView({ imagePool, isPaused, onSelect }: GridViewProps) {
       const k = e.deltaMode === 1 ? 16 : 1; // Firefox line mode
       x.stop();
       y.stop();
+      setHovered(null);
       x.set(x.get() - e.deltaX * k);
       y.set(y.get() - e.deltaY * k);
     };
@@ -128,6 +129,7 @@ export function GridView({ imagePool, isPaused, onSelect }: GridViewProps) {
       const dir = ARROWS[e.key];
       if (!dir) return;
       e.preventDefault();
+      setHovered(null);
       const step = Math.min(vp.w, vp.h) * 0.4;
       if (dir[0]) animate(x, x.get() + dir[0] * step, KEY_EASE);
       if (dir[1]) animate(y, y.get() + dir[1] * step, KEY_EASE);
@@ -136,9 +138,20 @@ export function GridView({ imagePool, isPaused, onSelect }: GridViewProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [isPaused, vp, x, y]);
 
-  const handleHover = useCallback((id: string) => {
-    if (!dragging.current) setHovered(id);
-  }, []);
+  // Hover pauses the drift, but only when the visitor is really pointing at a
+  // tile: the mouse itself moved. Tiles sliding under a resting cursor (drift,
+  // wheel, fling, keys), drags and touch taps don't count.
+  const lastPointer = useRef({ x: NaN, y: NaN });
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (e.pointerType !== "mouse" || dragging.current) return;
+    if (x.isAnimating() || y.isAnimating()) return;
+    const p = lastPointer.current;
+    if (e.clientX === p.x && e.clientY === p.y) return;
+    lastPointer.current = { x: e.clientX, y: e.clientY };
+    const tile = (e.target as Element).closest<HTMLElement>("[data-tile]");
+    setHovered(tile?.dataset.tile ?? null);
+  };
+  const handleHover = useCallback((id: string) => setHovered(id), []);
   const handleUnhover = useCallback(() => setHovered(null), []);
 
   return (
@@ -160,6 +173,8 @@ export function GridView({ imagePool, isPaused, onSelect }: GridViewProps) {
         onClickCapture={(e) => {
           if (dragged.current) e.stopPropagation();
         }}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={() => setHovered(null)}
       >
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-28 bg-gradient-to-t from-black to-transparent" />
         <motion.div
