@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { checkAuth, envStatus, getRedis, isValidList, PHOTOS_KEY, type Photo } from "./_lib.js";
+import { addTones } from "./_tone.js";
 
 function safeParse(value: string): unknown {
   try {
@@ -50,9 +51,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           : {}),
       }));
 
-      await redis.set(PHOTOS_KEY, clean);
+      // Colours are computed here, once per image, and reused on later saves.
+      const previous = (await redis.get<Photo[]>(PHOTOS_KEY)) ?? [];
+      const toned = await addTones(clean, previous);
+      await redis.set(PHOTOS_KEY, toned);
       res.setHeader("Cache-Control", "no-store");
-      return res.status(200).json({ ok: true, count: clean.length });
+      return res.status(200).json({ ok: true, count: toned.length });
     }
 
     res.setHeader("Allow", "GET, PUT");

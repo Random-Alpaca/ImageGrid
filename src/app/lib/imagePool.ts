@@ -54,29 +54,48 @@ export function buildImagePool(source: Photo[]): GridLayout {
     return true;
   };
 
-  // Each photo once, in random order, then another round if cells remain.
-  const counts = new Array(n).fill(1);
-  // Keep the same photo out of the last few picks so repeats don't cluster.
-  const window = Math.min(3, n - 1);
-  const recent: number[] = [];
+  // Every photo gets a target spot: hue left to right (it wraps, like the
+  // grid), lightness top to bottom, mirrored so the vertical wrap is smooth
+  // too. Greys have no real hue, so they get a random column. Photos without
+  // colour data get a random spot, which is the old shuffled layout.
+  const targets = source.map((p) => {
+    const tone = p.colour ? hueAndLight(p.colour) : null;
+    const x = tone && tone.chroma > 0.12 ? tone.hue : rng();
+    const l = tone ? tone.light : rng();
+    return [x * cols, (rng() < 0.5 ? l / 2 : 1 - l / 2) * rows];
+  });
+  const wrap = (d: number, size: number) => Math.min(Math.abs(d), size - Math.abs(d));
 
-  const pickPhoto = () => {
-    let candidates = counts.map((_, p) => p).filter((p) => counts[p] > 0 && !recent.includes(p));
-    if (candidates.length === 0) candidates = counts.map((_, p) => p).filter((p) => counts[p] > 0);
-    if (candidates.length === 0) {
-      counts.fill(1);
-      candidates = counts.map((_, p) => p).filter((p) => !recent.includes(p));
+  // Each photo once per round, then another round if cells remain.
+  const counts = new Array(n).fill(1);
+  const placed: { c: number; r: number; p: number }[] = [];
+  // Too alike: the same photo, or a near-identical shot, within a few cells.
+  const tooAlike = (p: number, c: number, r: number) =>
+    placed.some(
+      (q) =>
+        wrap(q.c - c, cols) < 5 &&
+        wrap(q.r - r, rows) < 5 &&
+        (q.p === p || hamming(source[q.p].hash, source[p].hash) <= 10),
+    );
+
+  // The unplaced photo closest to this cell, with a little randomness so each
+  // visit still looks different.
+  const pickPhoto = (cx: number, cy: number, c: number, r: number) => {
+    if (!counts.some((k) => k > 0)) counts.fill(1);
+    let best = -1;
+    let bestScore = Infinity;
+    for (const strict of [true, false]) {
+      for (let p = 0; p < n; p++) {
+        if (counts[p] === 0) continue;
+        const score =
+          wrap(targets[p][0] - cx, cols) ** 2 + wrap(targets[p][1] - cy, rows) ** 2 + rng() * 4;
+        if (score < bestScore && !(strict && tooAlike(p, c, r))) { bestScore = score; best = p; }
+      }
+      if (best >= 0) break;
     }
-    let r = rng() * candidates.reduce((s, p) => s + counts[p], 0);
-    let pick = candidates[0];
-    for (const p of candidates) {
-      if (r < counts[p]) { pick = p; break; }
-      r -= counts[p];
-    }
-    counts[pick]--;
-    recent.push(pick);
-    if (recent.length > window) recent.shift();
-    return pick;
+    counts[best]--;
+    placed.push({ c, r, p: best });
+    return best;
   };
 
   const pool: GridItem[] = [];
@@ -96,7 +115,7 @@ export function buildImagePool(source: Photo[]): GridLayout {
       for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) filled[y][x] = true;
       lastBig = w * h >= 4;
 
-      const photo = source[pickPhoto()];
+      const photo = source[pickPhoto(c + w / 2, r + h / 2, c, r)];
       pool.push({
         ...photo,
         alt: photo.alt ?? photo.title,
@@ -111,6 +130,31 @@ export function buildImagePool(source: Photo[]): GridLayout {
   }
 
   return { tiles: pool, cols, rows };
+}
+
+/** Hue and lightness (0-1) and how colourful (0-1) a #rrggbb colour is. */
+function hueAndLight(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  let hue = 0;
+  if (d > 0) {
+    hue = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    hue = ((hue / 6) % 1 + 1) % 1;
+  }
+  return { hue, light: (max + min) / 2, chroma: d };
+}
+
+/** How many of the 64 bits differ between two hashes (64 if either is missing). */
+function hamming(a?: string, b?: string) {
+  if (!a || !b || a.length !== 16 || b.length !== 16) return 64;
+  let bits = 0;
+  for (let i = 0; i < 16; i++) {
+    let x = parseInt(a[i], 16) ^ parseInt(b[i], 16);
+    while (x) { bits += x & 1; x >>= 1; }
+  }
+  return bits;
 }
 
 // Tailwind only ships classes it sees as literals; keep these in the bundle.
