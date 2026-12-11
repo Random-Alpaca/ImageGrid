@@ -70,6 +70,16 @@ export function GridView({ imagePool, isPaused, onSelect }: GridViewProps) {
   useMotionValueEvent(y, "change", syncOrigin);
   useEffect(syncOrigin, [pitch]);
 
+  const canvasRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const move = () => {
+      if (canvasRef.current) canvasRef.current.style.transform = `translate3d(${x.get()}px,${y.get()}px,0)`;
+    };
+    move();
+    const offX = x.on("change", move), offY = y.on("change", move);
+    return () => (offX(), offY());
+  }, [x, y]);
+
   const [hovered, setHovered] = useState<string | null>(null);
   const dragging = useRef(false);
   const dragged = useRef(false); // swallow the click that ends a drag
@@ -196,7 +206,11 @@ export function GridView({ imagePool, isPaused, onSelect }: GridViewProps) {
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-28 bg-gradient-to-t from-background to-transparent" />
         <motion.div
           className="absolute left-0 top-0"
-          style={{ x, y }}
+          // Drag writes to x/y without moving this element. The tiles move in a
+          // plain div below, so Motion's photo pop out (layoutId) measures them
+          // where they really are, not where they'd be without the pan.
+          _dragX={x}
+          _dragY={y}
           drag
           dragControls={controls}
           dragListener={false}
@@ -209,18 +223,20 @@ export function GridView({ imagePool, isPaused, onSelect }: GridViewProps) {
             dragging.current = false;
           }}
         >
-          {visible.map(({ work, style }) => (
-            <GridTile
-              key={work.id}
-              work={work}
-              style={style}
-              isHovered={hovered === work.id}
-              isDimmed={hovered !== null && hovered !== work.id}
-              onHover={handleHover}
-              onUnhover={handleUnhover}
-              onSelect={onSelect}
-            />
-          ))}
+          <div ref={canvasRef}>
+            {visible.map(({ work, style }) => (
+              <GridTile
+                key={work.id}
+                work={work}
+                style={style}
+                isHovered={hovered === work.id}
+                isDimmed={hovered !== null && hovered !== work.id}
+                onHover={handleHover}
+                onUnhover={handleUnhover}
+                onSelect={onSelect}
+              />
+            ))}
+          </div>
         </motion.div>
       </div>
     </motion.section>
