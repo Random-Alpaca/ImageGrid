@@ -31,8 +31,7 @@ export function NavigationHeader({
   return (
     <>
       <header
-        className="fixed inset-x-4 top-5 z-30 mx-auto max-w-4xl text-white"
-        style={{ textShadow: "0 1px 12px rgba(0,0,0,0.35)" }}
+        className="fixed inset-x-4 top-5 z-30 mx-auto max-w-4xl text-foreground dark:[text-shadow:0_1px_12px_rgba(0,0,0,0.35)]"
       >
         <div className="flex items-center justify-between">
           <span className="text-xl font-medium">Jacky Xue</span>
@@ -41,7 +40,7 @@ export function NavigationHeader({
               <button
                 onMouseEnter={openOnHover}
                 onClick={toggleOnClick}
-                className="flex items-center justify-center rounded-full p-2 text-white/75 transition hover:text-white"
+                className="flex items-center justify-center rounded-full p-2 text-foreground/75 transition hover:text-foreground"
                 aria-label="Categories"
                 aria-expanded={portfoliosOpen}
               >
@@ -50,7 +49,7 @@ export function NavigationHeader({
             )}
             <button
               onClick={onToggleView}
-              className="flex items-center justify-center rounded-full p-2 text-white/75 transition hover:text-white"
+              className="flex items-center justify-center rounded-full p-2 text-foreground/75 transition hover:text-foreground"
               aria-label="Toggle view"
             >
               {view === "grid" ? (
@@ -61,7 +60,7 @@ export function NavigationHeader({
             </button>
             <a
               href="https://jxue.ca"
-              className="rounded-full px-3 py-2 text-sm text-white/75 transition hover:text-white"
+              className="rounded-full px-3 py-2 text-sm text-foreground/75 transition hover:text-foreground"
             >
               Home
             </a>
@@ -106,7 +105,7 @@ export function NavigationHeader({
                     y: -4,
                     transition: { duration: 0.15, ease: [0.2, 0.8, 0.2, 1] },
                   }}
-                  className="mb-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-white/40"
+                  className="mb-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground/40"
                 >
                   Categories
                 </motion.h4>
@@ -133,7 +132,7 @@ export function NavigationHeader({
                         }}
                         onClick={() => togglePortfolio(name)}
                         aria-pressed={active}
-                        className={`py-1 text-sm transition-colors duration-200 ${active ? "text-white" : "text-white/35 hover:text-white/55"
+                        className={`py-1 text-sm transition-colors duration-200 ${active ? "text-foreground" : "text-foreground/35 hover:text-foreground/55"
                           }`}
                       >
                         {name}

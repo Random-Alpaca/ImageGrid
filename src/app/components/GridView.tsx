@@ -21,6 +21,12 @@ interface GridViewProps {
 const GAP = 12;
 /** Upward drift (px/s) while nobody is hovering, dragging or flinging. */
 const DRIFT_SPEED = 40;
+/** Each wheel/trackpad pixel adds this much coasting speed (px/s); same as the old drift boost. */
+const WHEEL_GAIN = 0.5;
+/** How fast that coasting dies away (per second); higher = shorter glide. */
+const DECAY_RATE = 3;
+/** Softer drag fling than Motion's default. */
+const DRAG_TRANSITION = { power: 0.3, timeConstant: 350 };
 const KEY_EASE = { duration: 0.45, ease: [0.2, 0.8, 0.2, 1] as const };
 const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [1, 0],
@@ -98,14 +104,24 @@ export function GridView({ imagePool, isPaused, onSelect }: GridViewProps) {
     return out;
   }, [tiles, cols, rows, origin, vp, pitch]);
 
-  // Slow upward drift, as before.
+  // Slow upward drift plus any coasting speed from the wheel, which eases off.
+  const velocity = useRef({ x: 0, y: 0 });
   useAnimationFrame((_, delta) => {
-    if (isPaused || hovered || reduceMotion || dragging.current) return;
-    if (x.isAnimating() || y.isAnimating()) return;
-    y.set(y.get() - (DRIFT_SPEED * Math.min(delta, 100)) / 1000);
+    const v = velocity.current;
+    if (isPaused || dragging.current || x.isAnimating() || y.isAnimating()) {
+      v.x = v.y = 0;
+      return;
+    }
+    const dt = Math.min(delta, 100) / 1000;
+    const decay = Math.exp(-DECAY_RATE * dt);
+    v.x = Math.abs(v.x) > 0.5 ? v.x * decay : 0;
+    v.y = Math.abs(v.y) > 0.5 ? v.y * decay : 0;
+    const drift = hovered || reduceMotion ? 0 : DRIFT_SPEED;
+    if (v.x) x.set(x.get() - v.x * dt);
+    if (v.y || drift) y.set(y.get() - (v.y + drift) * dt);
   });
 
-  // Wheel / trackpad pans in both axes.
+  // Wheel / trackpad nudges the canvas in both axes; it coasts and slows down.
   useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
@@ -115,14 +131,14 @@ export function GridView({ imagePool, isPaused, onSelect }: GridViewProps) {
       x.stop();
       y.stop();
       setHovered(null);
-      x.set(x.get() - e.deltaX * k);
-      y.set(y.get() - e.deltaY * k);
+      velocity.current.x += e.deltaX * k * WHEEL_GAIN;
+      velocity.current.y += e.deltaY * k * WHEEL_GAIN;
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
   }, [x, y]);
 
-  // Arrow keys glide by ~40% of the screen.
+  // Arrow keys glide by a quarter of the screen.
   useEffect(() => {
     if (isPaused) return;
     const onKey = (e: KeyboardEvent) => {
@@ -130,7 +146,7 @@ export function GridView({ imagePool, isPaused, onSelect }: GridViewProps) {
       if (!dir) return;
       e.preventDefault();
       setHovered(null);
-      const step = Math.min(vp.w, vp.h) * 0.4;
+      const step = Math.min(vp.w, vp.h) * 0.25;
       if (dir[0]) animate(x, x.get() + dir[0] * step, KEY_EASE);
       if (dir[1]) animate(y, y.get() + dir[1] * step, KEY_EASE);
     };
@@ -145,6 +161,7 @@ export function GridView({ imagePool, isPaused, onSelect }: GridViewProps) {
   const handlePointerMove = (e: React.PointerEvent) => {
     if (e.pointerType !== "mouse" || dragging.current) return;
     if (x.isAnimating() || y.isAnimating()) return;
+    if (Math.abs(velocity.current.x) + Math.abs(velocity.current.y) > 20) return; // still coasting
     const p = lastPointer.current;
     if (e.clientX === p.x && e.clientY === p.y) return;
     lastPointer.current = { x: e.clientX, y: e.clientY };
@@ -176,13 +193,14 @@ export function GridView({ imagePool, isPaused, onSelect }: GridViewProps) {
         onPointerMove={handlePointerMove}
         onPointerLeave={() => setHovered(null)}
       >
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-28 bg-gradient-to-t from-black to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-28 bg-gradient-to-t from-background to-transparent" />
         <motion.div
           className="absolute left-0 top-0"
           style={{ x, y }}
           drag
           dragControls={controls}
           dragListener={false}
+          dragTransition={DRAG_TRANSITION}
           onDragStart={() => {
             dragging.current = dragged.current = true;
             setHovered(null);
