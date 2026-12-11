@@ -29,19 +29,23 @@ function mulberry32(seed: number) {
 }
 
 // ── Pool builder ────────────────────────────────────────────────────
-// Lays the tiles out ourselves for the actual column count: each tile goes
-// at the first empty cell, choosing a random shape that fits there. That is
-// exactly where CSS `grid-flow-dense` puts it (every earlier cell is already
-// taken), so the browser reproduces this layout.
-//
-// Shapes are clipped to `rows`, so the pool ends on a perfectly flat bottom
-// with no filler tail. That flat bottom is what lets GridView repeat the pool
-// back-to-back for the infinite drift without a seam.
-export function buildImagePool(source: Photo[], cols: number): PortfolioWork[] {
-  if (source.length === 0) return [];
-  const rng = mulberry32(SEED);
+// Lays the tiles out ourselves on a square block of cells: each tile goes at
+// the first empty cell, choosing a random shape that fits there. Shapes are
+// clipped to the block, so it is a perfect rectangle with no gaps. GridView
+// repeats that block in every direction for the endless canvas, so there is
+// no seam. The block is sized so every photo appears before any repeats.
+
+/** A tile with its place in the block, in cells. */
+export type GridItem = PortfolioWork & { col: number; row: number; w: number; h: number };
+export type GridLayout = { tiles: GridItem[]; cols: number; rows: number };
+
+export function buildImagePool(source: Photo[]): GridLayout {
   const n = source.length;
-  const rows = Math.round(240 / cols); // ~240 cells per loop at any width
+  // ~2.5 cells per photo (average tile is ~2.3 cells), at least 16x16.
+  const cols = Math.max(16, Math.ceil(Math.sqrt(n * 2.5)));
+  const rows = cols;
+  if (n === 0) return { tiles: [], cols, rows };
+  const rng = mulberry32(SEED);
 
   const filled = Array.from({ length: rows }, () => new Array<boolean>(cols).fill(false));
   const fits = (r: number, c: number, w: number, h: number) => {
@@ -50,8 +54,8 @@ export function buildImagePool(source: Photo[], cols: number): PortfolioWork[] {
     return true;
   };
 
-  // Balanced remaining counts so every photo appears ~equally.
-  const counts = new Array(n).fill(Math.floor(240 / n) + 1);
+  // Each photo once, in random order, then another round if cells remain.
+  const counts = new Array(n).fill(1);
   // Keep the same photo out of the last few picks so repeats don't cluster.
   const window = Math.min(3, n - 1);
   const recent: number[] = [];
@@ -59,7 +63,10 @@ export function buildImagePool(source: Photo[], cols: number): PortfolioWork[] {
   const pickPhoto = () => {
     let candidates = counts.map((_, p) => p).filter((p) => counts[p] > 0 && !recent.includes(p));
     if (candidates.length === 0) candidates = counts.map((_, p) => p).filter((p) => counts[p] > 0);
-    if (candidates.length === 0) candidates = [0];
+    if (candidates.length === 0) {
+      counts.fill(1);
+      candidates = counts.map((_, p) => p).filter((p) => !recent.includes(p));
+    }
     let r = rng() * candidates.reduce((s, p) => s + counts[p], 0);
     let pick = candidates[0];
     for (const p of candidates) {
@@ -72,7 +79,7 @@ export function buildImagePool(source: Photo[], cols: number): PortfolioWork[] {
     return pick;
   };
 
-  const pool: PortfolioWork[] = [];
+  const pool: GridItem[] = [];
   let lastBig = false;
 
   for (let r = 0; r < rows; r++) {
@@ -95,11 +102,15 @@ export function buildImagePool(source: Photo[], cols: number): PortfolioWork[] {
         alt: photo.alt ?? photo.title,
         span: `col-span-${w} row-span-${h}`,
         id: `${photo.title}-${pool.length}`,
+        col: c,
+        row: r,
+        w,
+        h,
       });
     }
   }
 
-  return pool;
+  return { tiles: pool, cols, rows };
 }
 
 // Tailwind only ships classes it sees as literals; keep these in the bundle.

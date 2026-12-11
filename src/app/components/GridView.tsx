@@ -1,116 +1,194 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { motion } from "motion/react";
+import {
+  animate,
+  motion,
+  useAnimationFrame,
+  useDragControls,
+  useMotionValue,
+  useMotionValueEvent,
+  useReducedMotion,
+} from "motion/react";
 import { GridTile } from "./GridTile";
-import { useDriftSpeed } from "../hooks/useDriftSpeed";
+import type { GridLayout } from "../lib/imagePool";
 import type { PortfolioWork } from "../types";
 
 interface GridViewProps {
-  imagePool: PortfolioWork[];
+  imagePool: GridLayout;
   isPaused: boolean;
   onSelect: (work: PortfolioWork) => void;
 }
 
-/** Shared CSS grid classes. */
-const GRID_CLASSES =
-  "grid grid-flow-dense auto-rows-[122px] grid-cols-3 gap-3 md:auto-rows-[150px] md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 px-4 md:px-8";
+const GAP = 12;
+/** Upward drift (px/s) while nobody is hovering, dragging or flinging. */
+const DRIFT_SPEED = 40;
+const KEY_EASE = { duration: 0.45, ease: [0.2, 0.8, 0.2, 1] as const };
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [1, 0],
+  ArrowRight: [-1, 0],
+  ArrowUp: [0, 1],
+  ArrowDown: [0, -1],
+};
+
+function useViewport() {
+  const read = () => ({ w: window.innerWidth, h: window.innerHeight });
+  const [vp, setVp] = useState(read);
+  useEffect(() => {
+    const onResize = () => setVp(read());
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  return vp;
+}
 
 /**
- * The main grid view with an infinite vertical drift animation.
- *
- * Renders three consecutive iterations of the image pool in a SINGLE
- * continuous grid container.
- *
- * Because the `imagePool` is laid out for the current column count with a
- * flat bottom (see buildImagePool),
- * each iteration packs perfectly flat with NO ragged bottom.
- *
- * This means iteration 1 starts on a fresh row just like iteration 0,
- * resulting in EXACTLY identical layouts for all three iterations,
- * allowing for a seamless snap-free infinite loop!
+ * An endless canvas: the photo block from buildImagePool repeats in every
+ * direction. Pan with the wheel/trackpad, drag (mouse or touch, with momentum)
+ * or the arrow keys. Only tiles near the viewport are rendered.
  */
 export function GridView({ imagePool, isPaused, onSelect }: GridViewProps) {
+  const { tiles, cols, rows } = imagePool;
+  const vp = useViewport();
+  const pitch = (vp.w < 768 ? 122 : 150) + GAP;
+
+  // Canvas offset. Panning only moves these; React re-renders only when the
+  // top-left visible cell changes.
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const [origin, setOrigin] = useState({ c: 0, r: 0 });
+  const syncOrigin = () => {
+    const c = Math.floor(-x.get() / pitch);
+    const r = Math.floor(-y.get() / pitch);
+    setOrigin((o) => (o.c === c && o.r === r ? o : { c, r }));
+  };
+  useMotionValueEvent(x, "change", syncOrigin);
+  useMotionValueEvent(y, "change", syncOrigin);
+  useEffect(syncOrigin, [pitch]);
+
   const [hovered, setHovered] = useState<string | null>(null);
-  const scrollTimeoutRef = useRef<any>(null);
-  const isScrollingRef = useRef(false);
+  const dragging = useRef(false);
+  const dragged = useRef(false); // swallow the click that ends a drag
+  const reduceMotion = useReducedMotion();
+  const controls = useDragControls();
+  const viewportRef = useRef<HTMLDivElement>(null);
 
-  const handleScroll = useCallback(() => {
-    setHovered(null);
-    isScrollingRef.current = true;
-
-    if (scrollTimeoutRef.current) {
-      clearTimeout(scrollTimeoutRef.current);
-    }
-
-    scrollTimeoutRef.current = setTimeout(() => {
-      isScrollingRef.current = false;
-    }, 450);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (scrollTimeoutRef.current) {
-        clearTimeout(scrollTimeoutRef.current);
+  // Tiles overlapping the viewport (plus a margin), from every repeat of the block.
+  const visible = useMemo(() => {
+    if (tiles.length === 0) return [];
+    const c0 = origin.c - 3, c1 = origin.c + Math.ceil(vp.w / pitch) + 2;
+    const r0 = origin.r - 3, r1 = origin.r + Math.ceil(vp.h / pitch) + 2;
+    const out = [];
+    for (let by = Math.floor(r0 / rows); by <= Math.floor(r1 / rows); by++) {
+      for (let bx = Math.floor(c0 / cols); bx <= Math.floor(c1 / cols); bx++) {
+        for (const t of tiles) {
+          const c = bx * cols + t.col, r = by * rows + t.row;
+          if (c + t.w <= c0 || c > c1 || r + t.h <= r0 || r > r1) continue;
+          out.push({
+            work: { ...t, id: `${t.id}@${bx},${by}` },
+            style: {
+              position: "absolute" as const,
+              left: c * pitch,
+              top: r * pitch,
+              width: t.w * pitch - GAP,
+              height: t.h * pitch - GAP,
+            },
+          });
+        }
       }
+    }
+    return out;
+  }, [tiles, cols, rows, origin, vp, pitch]);
+
+  // Slow upward drift, as before.
+  useAnimationFrame((_, delta) => {
+    if (isPaused || hovered || reduceMotion || dragging.current) return;
+    if (x.isAnimating() || y.isAnimating()) return;
+    y.set(y.get() - (DRIFT_SPEED * Math.min(delta, 100)) / 1000);
+  });
+
+  // Wheel / trackpad pans in both axes.
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const k = e.deltaMode === 1 ? 16 : 1; // Firefox line mode
+      x.stop();
+      y.stop();
+      x.set(x.get() - e.deltaX * k);
+      y.set(y.get() - e.deltaY * k);
     };
-  }, []);
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [x, y]);
+
+  // Arrow keys glide by ~40% of the screen.
+  useEffect(() => {
+    if (isPaused) return;
+    const onKey = (e: KeyboardEvent) => {
+      const dir = ARROWS[e.key];
+      if (!dir) return;
+      e.preventDefault();
+      const step = Math.min(vp.w, vp.h) * 0.4;
+      if (dir[0]) animate(x, x.get() + dir[0] * step, KEY_EASE);
+      if (dir[1]) animate(y, y.get() + dir[1] * step, KEY_EASE);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isPaused, vp, x, y]);
 
   const handleHover = useCallback((id: string) => {
-    if (isScrollingRef.current) return;
-    setHovered(id);
+    if (!dragging.current) setHovered(id);
   }, []);
-
   const handleUnhover = useCallback(() => setHovered(null), []);
-
-  const effectivePaused = isPaused || hovered !== null;
-
-  // Pass pool size to hook so it knows where the middle iteration starts
-  const driftRef = useDriftSpeed(effectivePaused, imagePool.length, handleScroll);
-
-  const extendedPool = useMemo(() => {
-    const iter0 = imagePool.map((w) => ({ ...w, id: `${w.id}__i0` }));
-    const iter1 = imagePool.map((w) => ({ ...w, id: `${w.id}__i1` }));
-    const iter2 = imagePool.map((w) => ({ ...w, id: `${w.id}__i2` }));
-    return [...iter0, ...iter1, ...iter2];
-  }, [imagePool]);
-
-  const renderTiles = (pool: PortfolioWork[]) =>
-    pool.map((work, i) => (
-      <GridTile
-        key={work.id}
-        // drift starts at the middle iteration, so its first tiles are the first screen
-        priority={i >= imagePool.length && i < imagePool.length + 12}
-        work={work}
-        isHovered={hovered === work.id}
-        isDimmed={hovered !== null && hovered !== work.id}
-        onHover={handleHover}
-        onUnhover={handleUnhover}
-        onSelect={onSelect}
-      />
-    ));
 
   return (
     <motion.section
       key="grid"
-      className="relative z-10 mx-auto flex h-screen w-full max-w-[1800px] flex-col"
+      className="relative z-10 flex h-screen w-full flex-col"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
     >
-      <div className="relative flex-1 overflow-hidden">
+      <div
+        ref={viewportRef}
+        className="relative flex-1 touch-none overflow-hidden select-none"
+        onPointerDown={(e) => {
+          dragged.current = false;
+          controls.start(e);
+        }}
+        onClickCapture={(e) => {
+          if (dragged.current) e.stopPropagation();
+        }}
+      >
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-28 bg-gradient-to-t from-black to-transparent" />
-        {/* SINGLE continuous grid container */}
-        <div
-          ref={driftRef}
-          data-grid
-          className={GRID_CLASSES}
-          style={{
-            willChange: "transform",
-            transform: "translateY(0) translateZ(0)",
+        <motion.div
+          className="absolute left-0 top-0"
+          style={{ x, y }}
+          drag
+          dragControls={controls}
+          dragListener={false}
+          onDragStart={() => {
+            dragging.current = dragged.current = true;
+            setHovered(null);
+          }}
+          onDragEnd={() => {
+            dragging.current = false;
           }}
         >
-          {renderTiles(extendedPool)}
-        </div>
+          {visible.map(({ work, style }) => (
+            <GridTile
+              key={work.id}
+              work={work}
+              style={style}
+              isHovered={hovered === work.id}
+              isDimmed={hovered !== null && hovered !== work.id}
+              onHover={handleHover}
+              onUnhover={handleUnhover}
+              onSelect={onSelect}
+            />
+          ))}
+        </motion.div>
       </div>
     </motion.section>
   );
