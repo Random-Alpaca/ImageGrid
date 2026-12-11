@@ -20,6 +20,10 @@ export type Photo = {
   location?: string;
   // Subportfolios this photo belongs to. Absent/empty → "Uncategorized".
   portfolios?: string[];
+  // Filled in by the server on save: dominant colour (#rrggbb) and a 64-bit
+  // difference hash (16 hex chars) used to keep near-duplicates apart.
+  colour?: string;
+  hash?: string;
 };
 
 export const photos: Photo[] = [

@@ -11,9 +11,9 @@ interface ListItemProps {
 export function ListItem({ item, onClick }: ListItemProps) {
   return (
     <button key={item.id} onClick={onClick} className="w-full text-left">
-      <div className="flex items-stretch gap-4 p-2 transition-colors hover:bg-white/[0.03]">
+      <div className="flex items-stretch gap-4 p-2 transition-colors hover:bg-foreground/[0.03]">
         {/* Thumbnail */}
-        <div className="relative h-40 w-32 shrink-0 overflow-hidden bg-black shadow-xl shadow-black/60 ring-1 ring-white/10 md:h-48 md:w-40">
+        <div className="relative h-40 w-32 shrink-0 overflow-hidden bg-black shadow-xl shadow-black/60 ring-1 ring-foreground/10 md:h-48 md:w-40">
           <motion.img
             layoutId={`portfolio-image-${item.id}`}
             src={item.src}
@@ -31,12 +31,6 @@ export function ListItem({ item, onClick }: ListItemProps) {
           >
             {item.title}
           </h3>
-          <p
-            className="mt-2 text-sm leading-6"
-            style={{ color: "var(--glass-text-muted)" }}
-          >
-            {item.caption}
-          </p>
         </div>
       </div>
     </button>
