@@ -175,8 +175,10 @@ export function GridView({ imagePool, isPaused, onSelect }: GridViewProps) {
     const p = lastPointer.current;
     if (e.clientX === p.x && e.clientY === p.y) return;
     lastPointer.current = { x: e.clientX, y: e.clientY };
+    // Crossing the gap between photos keeps the last one, so the drift and
+    // the dimming don't flick on and off between tiles.
     const tile = (e.target as Element).closest<HTMLElement>("[data-tile]");
-    setHovered(tile?.dataset.tile ?? null);
+    if (tile) setHovered(tile.dataset.tile ?? null);
   };
   const handleHover = useCallback((id: string) => setHovered(id), []);
   const handleUnhover = useCallback(() => setHovered(null), []);
@@ -223,15 +225,14 @@ export function GridView({ imagePool, isPaused, onSelect }: GridViewProps) {
             dragging.current = false;
           }}
         >
-          <div ref={canvasRef}>
+          <div ref={canvasRef} className="group/canvas" data-hovering={hovered !== null}>
             {visible.map(({ work, style }) => (
               <GridTile
                 key={work.id}
                 work={work}
                 style={style}
                 isHovered={hovered === work.id}
-                isDimmed={hovered !== null && hovered !== work.id}
-                onHover={handleHover}
+                  onHover={handleHover}
                 onUnhover={handleUnhover}
                 onSelect={onSelect}
               />

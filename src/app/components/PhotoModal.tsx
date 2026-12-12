@@ -209,22 +209,6 @@ export function PhotoModal({ selected, isClosing, exif, onClose }: PhotoModalPro
                 className="block max-h-[40vh] w-full object-contain md:max-h-[84vh] md:w-auto md:max-w-full"
                 transition={modalTransition}
               />
-              <AnimatePresence>
-                {!isClosing && (
-                  <motion.div
-                    className="pointer-events-none absolute inset-0 ring-1 ring-foreground/15"
-                    initial={{ opacity: 0 }}
-                    animate={{
-                      opacity: 1,
-                      transition: { ...chromeTransition, delay: 0.82 },
-                    }}
-                    exit={{
-                      opacity: 0,
-                      transition: { duration: 0.2, ease: [0.2, 0.8, 0.2, 1] },
-                    }}
-                  />
-                )}
-              </AnimatePresence>
             </motion.figure>
 
             {/* ── Scrollable panel ─────────────────────────── */}
