@@ -52,7 +52,9 @@ export const GridTile = memo(function GridTile({ work, priority, style, isHovere
       style={{ ...style, zIndex: isHovered ? 20 : 1 }}
       className={`${work.span} group/card relative min-h-0 bg-muted text-left focus:outline-none focus:ring-2 focus:ring-primary`}
     >
-      {/* Inner div expands into the gap via inset; overflow-hidden clips the image */}
+      {/* Inner div expands into the gap via inset; overflow-hidden clips the image.
+          The outline and brightness follow the cursor in plain CSS, so the
+          photo under the mouse always lights up, even while the grid moves. */}
       <div
         className="absolute overflow-hidden"
         style={{
@@ -88,7 +90,7 @@ export const GridTile = memo(function GridTile({ work, priority, style, isHovere
             onError={(e) => {
               if (e.currentTarget.src !== work.src) e.currentTarget.src = work.src;
             }}
-            className="size-full object-cover"
+            className="size-full object-cover transition-[filter] duration-150 group-hover/card:brightness-110"
             transition={modalTransition}
           />
         </div>
