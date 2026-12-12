@@ -28,7 +28,6 @@ interface GridTileProps {
   /** Position on the canvas (absolute left/top/width/height). */
   style?: CSSProperties;
   isHovered: boolean;
-  isDimmed: boolean;
   onHover: (id: string) => void;
   onUnhover: () => void;
   onSelect: (work: PortfolioWork) => void;
@@ -38,7 +37,7 @@ interface GridTileProps {
  * A single grid tile that expands into the gap on hover, revealing more of
  * the image without scaling. The canvas has no edges, so it grows on all sides.
  */
-export const GridTile = memo(function GridTile({ work, priority, style, isHovered, isDimmed, onHover, onUnhover, onSelect }: GridTileProps) {
+export const GridTile = memo(function GridTile({ work, priority, style, isHovered, onHover, onUnhover, onSelect }: GridTileProps) {
 
   return (
     <motion.button
@@ -50,7 +49,7 @@ export const GridTile = memo(function GridTile({ work, priority, style, isHovere
       onBlur={onUnhover}
       onClick={() => onSelect(work)}
       style={{ ...style, zIndex: isHovered ? 20 : 1 }}
-      className={`${work.span} group/card relative min-h-0 bg-muted text-left focus:outline-none focus:ring-2 focus:ring-primary`}
+      className={`${work.span} group/card relative min-h-0 bg-muted text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
     >
       {/* Inner div expands into the gap via inset; overflow-hidden clips the image */}
       <div
@@ -95,11 +94,8 @@ export const GridTile = memo(function GridTile({ work, priority, style, isHovere
 
         {/* Dim overlay for non-hovered tiles */}
         <div
-          className="absolute inset-0 transition-opacity duration-500 ease-[cubic-bezier(.2,.8,.2,1)]"
-          style={{
-            opacity: isDimmed ? 0.55 : 0,
-            background: "var(--dim-overlay)",
-          }}
+          className={`absolute inset-0 opacity-0 transition-opacity duration-500 ease-[cubic-bezier(.2,.8,.2,1)] ${isHovered ? "" : "group-data-[hovering=true]/canvas:opacity-55"}`}
+          style={{ background: "var(--dim-overlay)" }}
         />
       </div>
     </motion.button>

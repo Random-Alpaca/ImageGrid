@@ -6,5 +6,4 @@
   border-radius: 0;
   background: var(--card);
   color: var(--card-foreground);
-  border: 1px solid var(--glass-border-color);
 }
