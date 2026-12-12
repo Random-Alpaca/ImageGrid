@@ -15,7 +15,7 @@ import type { PortfolioWork } from "../types";
 interface GridViewProps {
   imagePool: GridLayout;
   isPaused: boolean;
-  onSelect: (work: PortfolioWork) => void;
+  onSelect: (work: PortfolioWork, from?: DOMRect) => void;
 }
 
 const GAP = 12;

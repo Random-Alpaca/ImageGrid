@@ -1,9 +1,9 @@
 /** Shared transition presets for Framer Motion. */
 
-/** Used on all layoutId images and the modal figure for the shared-element fly-in/out. */
+/** The photo growing out of its tile into the open view. */
 export const modalTransition = {
-  duration: 1.08,
-  ease: [0.16, 1, 0.3, 1] as const,
+  duration: 1.25,
+  ease: [0.22, 1, 0.36, 1] as const,
 };
 
 /** Used on the modal aside panel entrance and the image ring overlay. */

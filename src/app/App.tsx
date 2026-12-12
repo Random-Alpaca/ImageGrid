@@ -11,7 +11,7 @@ import { TopScrim } from "./components/TopScrim";
 import { NavigationHeader } from "./components/NavigationHeader";
 import { GridView } from "./components/GridView";
 import { ListView } from "./components/ListView";
-import { PhotoModal } from "./components/PhotoModal";
+import { PhotoModal, FLY_BACK_MS } from "./components/PhotoModal";
 
 import type { PortfolioWork } from "./types";
 
@@ -22,6 +22,8 @@ export default function App() {
   const [view, setView] = useState<"grid" | "list">("grid");
   const [selected, setSelected] = useState<PortfolioWork | null>(null);
   const [isClosing, setIsClosing] = useState(false);
+  // Where the clicked photo sat on screen, so it can fly out of and back into it.
+  const [origin, setOrigin] = useState<DOMRect | null>(null);
 
   const exif = useExif(selected);
 
@@ -31,20 +33,20 @@ export default function App() {
     setView((v) => (v === "grid" ? "list" : "grid"));
   }, []);
 
-  const openModal = useCallback((work: PortfolioWork) => {
+  const openModal = useCallback((work: PortfolioWork, from?: DOMRect) => {
     setIsClosing(false);
+    setOrigin(from ?? null);
     setSelected(work);
   }, []);
 
   const closeModal = () => {
     if (!selected || isClosing) return;
     setIsClosing(true);
-    // 280ms: just long enough for the caption exit (0.24s) to finish before
-    // the backdrop fade and layoutId fly-back start — all three then overlap.
+    // The photo flies back into its tile first, then the backdrop fades.
     window.setTimeout(() => {
       setSelected(null);
       setIsClosing(false);
-    }, 280);
+    }, FLY_BACK_MS);
   };
 
   return (
@@ -78,6 +80,7 @@ export default function App() {
       <PhotoModal
         selected={selected}
         isClosing={isClosing}
+        origin={origin}
         exif={exif}
         onClose={closeModal}
       />

@@ -1,7 +1,6 @@
 import { memo, type CSSProperties } from "react";
 import { motion } from "motion/react";
 import { EXPAND } from "../lib/imagePool";
-import { modalTransition } from "../lib/animations";
 import type { PortfolioWork } from "../types";
 
 /**
@@ -10,7 +9,7 @@ import type { PortfolioWork } from "../types";
  * (see image-hoster/server/src/images.js). Unsplash takes ?w=. Anything else passes through.
  * ponytail: private images and pre-backfill uploads have no such file; onError falls back.
  */
-function sizedSrc(src: string, span: string): string {
+export function sizedSrc(src: string, span: string): string {
   const wide = !span.includes("col-span-1");
   if (src.includes("img.jxue.ca/i/public/"))
     return src.replace(/\.[a-z0-9]+$/i, `.thumb-v1-${wide ? 640 : 320}.webp`);
@@ -30,7 +29,7 @@ interface GridTileProps {
   isHovered: boolean;
   onHover: (id: string) => void;
   onUnhover: () => void;
-  onSelect: (work: PortfolioWork) => void;
+  onSelect: (work: PortfolioWork, from?: DOMRect) => void;
 }
 
 /**
@@ -47,7 +46,7 @@ export const GridTile = memo(function GridTile({ work, priority, style, isHovere
       // Focus counts only from the keyboard, so a clicked tile doesn't stay paused.
       onFocus={(e) => e.currentTarget.matches(":focus-visible") && onHover(work.id)}
       onBlur={onUnhover}
-      onClick={() => onSelect(work)}
+      onClick={(e) => onSelect(work, e.currentTarget.getBoundingClientRect())}
       style={{ ...style, zIndex: isHovered ? 20 : 1 }}
       className={`${work.span} group/card relative min-h-0 bg-muted text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
     >
@@ -76,8 +75,7 @@ export const GridTile = memo(function GridTile({ work, priority, style, isHovere
               "top 0.35s cubic-bezier(0.2,0.8,0.2,1), right 0.35s cubic-bezier(0.2,0.8,0.2,1), bottom 0.35s cubic-bezier(0.2,0.8,0.2,1), left 0.35s cubic-bezier(0.2,0.8,0.2,1)",
           }}
         >
-          <motion.img
-            layoutId={`portfolio-image-${work.id}`}
+          <img
             src={sizedSrc(work.src, work.span)}
             alt={work.alt}
             draggable={false}
@@ -88,7 +86,6 @@ export const GridTile = memo(function GridTile({ work, priority, style, isHovere
               if (e.currentTarget.src !== work.src) e.currentTarget.src = work.src;
             }}
             className="size-full object-cover"
-            transition={modalTransition}
           />
         </div>
 

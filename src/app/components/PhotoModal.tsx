@@ -1,13 +1,16 @@
 import { CircleX, X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useAnimate } from "motion/react";
 import { useRef, useState, useCallback, useEffect } from "react";
 import { modalTransition, chromeTransition } from "../lib/animations";
 import { ExifDetails } from "./ExifDetails";
+import { sizedSrc } from "./GridTile";
 import type { PortfolioWork, ExifInfo } from "../types";
 
 interface PhotoModalProps {
   selected: PortfolioWork | null;
   isClosing: boolean;
+  /** Where the photo sat on screen when it was clicked. */
+  origin: DOMRect | null;
   exif: ExifInfo | null;
   onClose: () => void;
 }
@@ -18,6 +21,26 @@ interface PhotoModalProps {
  */
 const OVERSCROLL_THRESHOLD = 180;
 
+/** How long the photo takes to fly back into its tile on close. */
+export const FLY_BACK_MS = 650;
+
+/**
+ * Transform and clip that make the opened photo sit exactly over the tile it
+ * came from: scaled evenly to cover the tile, cropped to the tile's shape.
+ */
+function overTile(box: DOMRect, tile: DOMRect) {
+  const s = Math.max(tile.width / box.width, tile.height / box.height);
+  const cropX = (box.width - tile.width / s) / 2;
+  const cropY = (box.height - tile.height / s) / 2;
+  return {
+    x: tile.left + tile.width / 2 - (box.left + box.width / 2),
+    y: tile.top + tile.height / 2 - (box.top + box.height / 2),
+    scale: s,
+    clipPath: `inset(${cropY}px ${cropX}px ${cropY}px ${cropX}px)`,
+  };
+}
+const OPEN = { x: 0, y: 0, scale: 1, clipPath: "inset(0px 0px 0px 0px)" };
+
 /**
  * Full-screen photo modal with shared-element fly-in, blurred backdrop,
  * and an aside panel showing title, caption, and EXIF data.
@@ -26,7 +49,30 @@ const OVERSCROLL_THRESHOLD = 180;
  * viewport height. When the user scrolls past the bottom of the panel,
  * a CircleX icon fades in; once it reaches full opacity the modal closes.
  */
-export function PhotoModal({ selected, isClosing, exif, onClose }: PhotoModalProps) {
+export function PhotoModal({ selected, isClosing, origin, exif, onClose }: PhotoModalProps) {
+  // Hand-made shared-element animation: the photo grows out of the tile that
+  // was clicked and shrinks back into it on close.
+  const [figure, animate] = useAnimate<HTMLElement>();
+  const openBox = useRef<DOMRect | null>(null);
+  const flyIn = () => {
+    const el = figure.current;
+    if (!el) return;
+    openBox.current = el.getBoundingClientRect();
+    if (!origin?.width || !openBox.current.width) return void animate(el, { opacity: 1 }, { duration: 0.3 });
+    const from = overTile(openBox.current, origin);
+    animate(
+      el,
+      { opacity: [1, 1], x: [from.x, 0], y: [from.y, 0], scale: [from.scale, 1], clipPath: [from.clipPath, OPEN.clipPath] },
+      modalTransition,
+    ).then(() => (el.style.clipPath = "none")); // let the shadow show again
+  };
+  useEffect(() => {
+    if (isClosing && figure.current && openBox.current?.width && origin?.width) {
+      figure.current.style.clipPath = OPEN.clipPath;
+      animate(figure.current, overTile(openBox.current, origin), { duration: FLY_BACK_MS / 1000, ease: [0.4, 0, 0.2, 1] });
+    }
+  }, [isClosing, origin, animate, figure]);
+
   const panelScrollRef = useRef<HTMLDivElement>(null);
   const [overscrollProgress, setOverscrollProgress] = useState(0);
   const isOverscrollingRef = useRef(false);
@@ -196,20 +242,31 @@ export function PhotoModal({ selected, isClosing, exif, onClose }: PhotoModalPro
            */}
           <div className="flex h-full w-full flex-col items-center justify-start py-[3vh] px-[5vw] gap-[3vh] md:flex-row md:items-center md:justify-center md:gap-8 md:p-4">
             {/* ── Image ─────────────────────────────────────── */}
-            <motion.figure
+            <figure
+              ref={figure}
+              style={{ opacity: 0 }}
               className="relative mx-auto max-h-[38vh] w-full shrink-0 overflow-hidden bg-black shadow-2xl shadow-black/70 md:mx-0 md:max-h-[84vh] md:max-w-[calc(100%-390px-4rem)] md:w-auto"
-              layout
-              transition={modalTransition}
               onClick={(e) => e.stopPropagation()}
             >
-              <motion.img
-                layoutId={`portfolio-image-${selected.id}`}
-                src={selected.src}
+              {/* The tile's thumbnail is already cached, so it sizes the figure and
+                  starts the animation at once; the full photo fades in over it. */}
+              <img
+                src={sizedSrc(selected.src, selected.span)}
+                onLoad={flyIn}
+                onError={(e) => {
+                  if (e.currentTarget.src !== selected.src) e.currentTarget.src = selected.src;
+                }}
                 alt={selected.alt}
                 className="block max-h-[40vh] w-full object-contain md:max-h-[84vh] md:w-auto md:max-w-full"
-                transition={modalTransition}
               />
-            </motion.figure>
+              <img
+                src={selected.src}
+                alt=""
+                onLoad={(e) => (e.currentTarget.style.opacity = "1")}
+                style={{ opacity: 0 }}
+                className="absolute inset-0 size-full object-contain transition-opacity duration-300"
+              />
+            </figure>
 
             {/* ── Scrollable panel ─────────────────────────── */}
             <AnimatePresence>
