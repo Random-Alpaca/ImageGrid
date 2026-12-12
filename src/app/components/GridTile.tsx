@@ -56,7 +56,7 @@ export const GridTile = memo(function GridTile({ work, priority, style, isHovere
           The outline and brightness follow the cursor in plain CSS, so the
           photo under the mouse always lights up, even while the grid moves. */}
       <div
-        className="absolute overflow-hidden outline-2 outline-transparent transition-[outline-color] duration-150 group-hover/card:outline-foreground/80"
+        className="absolute overflow-hidden"
         style={{
           top: isHovered ? `-${EXPAND}px` : "0px",
           right: isHovered ? `-${EXPAND}px` : "0px",
