@@ -1,10 +1,8 @@
-import { motion } from "motion/react";
-import { modalTransition } from "../lib/animations";
 import type { PortfolioWork } from "../types";
 
 interface ListItemProps {
   item: PortfolioWork;
-  onClick: () => void;
+  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
 }
 
 /** A single row in the list view: thumbnail + info pane. */
@@ -13,14 +11,12 @@ export function ListItem({ item, onClick }: ListItemProps) {
     <button key={item.id} onClick={onClick} className="w-full text-left">
       <div className="flex items-stretch gap-4 p-2 transition-colors hover:bg-foreground/[0.03]">
         {/* Thumbnail */}
-        <div className="relative h-40 w-32 shrink-0 overflow-hidden bg-black shadow-xl shadow-black/60 ring-1 ring-foreground/10 md:h-48 md:w-40">
-          <motion.img
-            layoutId={`portfolio-image-${item.id}`}
+        <div className="relative h-40 w-32 shrink-0 overflow-hidden bg-black shadow-xl shadow-black/60 md:h-48 md:w-40">
+          <img
             src={item.src}
             alt={item.alt}
             loading="lazy"
             className="size-full object-cover"
-            transition={modalTransition}
           />
         </div>
         {/* Info pane */}
