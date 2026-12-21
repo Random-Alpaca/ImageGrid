@@ -42,8 +42,8 @@ request carries the correct passphrase. To enable it:
 How auth works: the passphrase is sent over HTTPS in an `Authorization: Bearer`
 header and compared on the server (constant-time) against `ADMIN_PASSWORD`. It is
 never stored in the browser or shipped in the JS bundle. `GET /api/photos` is
-public (the gallery needs it); `PUT /api/photos` and `POST /api/verify` require
-the passphrase.
+public (the gallery needs it); `PUT /api/photos`, `POST /api/verify` and
+`POST /api/generate` require the passphrase.
 
 
 ## Deployment Steps

@@ -19,6 +19,16 @@ export async function fetchPhotos(): Promise<Photo[]> {
   }
 }
 
+// Read the photos for editing. Unlike fetchPhotos, this skips the CDN's cached
+// copy (up to a day old) and throws instead of falling back: saving a stale or
+// placeholder list would overwrite the real one.
+export async function fetchPhotosForEditing(): Promise<Photo[]> {
+  const res = await fetch(`/api/photos?fresh=${Date.now()}`, { cache: "no-store" });
+  const data = await res.json();
+  if (!res.ok || !Array.isArray(data?.photos)) throw new Error("Could not load photos.");
+  return data.photos;
+}
+
 // Confirm a passphrase against the server before revealing the editor.
 export async function verifyPassphrase(passphrase: string): Promise<boolean> {
   try {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -13,7 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Analytics } from "@vercel/analytics/react";
-import { fetchPhotos, savePhotos, verifyPassphrase, type Photo } from "../photoStore";
+import { fetchPhotosForEditing, savePhotos, verifyPassphrase, type Photo } from "../photoStore";
 
 // Build the contents of src/photos.ts from the current list, as an offline
 // backup / way to seed the static fallback.
@@ -90,7 +90,7 @@ export default function Admin() {
     try {
       const res = await fetch("/api/generate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${pw}` },
         body: JSON.stringify({ src: photo.src }),
       });
       const data = await res.json();
@@ -116,10 +116,6 @@ export default function Admin() {
   const [bulkError, setBulkError] = useState<string | null>(null);
   const [bulkParsed, setBulkParsed] = useState<Photo[] | null>(null);
 
-  useEffect(() => {
-    fetchPhotos().then(setList);
-  }, []);
-
   const unlock = async () => {
     if (!pw) {
       setAuthError("Enter the passphrase.");
@@ -127,10 +123,18 @@ export default function Admin() {
     }
     setUnlocking(true);
     setAuthError(null);
-    const ok = await verifyPassphrase(pw);
+    if (await verifyPassphrase(pw)) {
+      // Open the editor only with the real, current list in it.
+      try {
+        setList(await fetchPhotosForEditing());
+        setUnlocked(true);
+      } catch {
+        setAuthError("Your photos couldn't be loaded, so editing is off for now. Try again in a moment.");
+      }
+    } else {
+      setAuthError("Incorrect passphrase (or the backend isn't deployed yet).");
+    }
     setUnlocking(false);
-    if (ok) setUnlocked(true);
-    else setAuthError("Incorrect passphrase (or the backend isn't deployed yet).");
   };
 
   const update = (next: Photo[]) => {
@@ -168,7 +172,11 @@ export default function Admin() {
   const save = async () => {
     setSaving(true);
     setSaveMsg(null);
-    const result = await savePhotos(list, pw);
+    // Portfolio lines are kept as typed while editing, so tidy them here.
+    const tidy = list.map((p) =>
+      p.portfolios ? { ...p, portfolios: parsePortfolios(p.portfolios.join("\n")) } : p,
+    );
+    const result = await savePhotos(tidy, pw);
     setSaving(false);
     if (result.ok) {
       setDirty(false);
@@ -420,10 +428,7 @@ export default function Admin() {
                         className={`${inputClass} min-h-20 resize-y`}
                         placeholder="Portfolios, one per line"
                         value={(photo.portfolios ?? []).join("\n")}
-                        onChange={(e) => {
-                          const tags = parsePortfolios(e.target.value);
-                          editField(index, { portfolios: tags.length ? tags : undefined });
-                        }}
+                        onChange={(e) => editField(index, { portfolios: e.target.value ? e.target.value.split("\n") : undefined })}
                       />
                       <button
                         onClick={() => generate(index)}
