@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { fetchPhotos, staticPhotos, type Photo } from "../../photoStore";
+import { fetchPhotos, type Photo } from "../../photoStore";
 import { buildImagePool } from "../lib/imagePool";
 import type { PortfolioWork } from "../types";
 
@@ -9,14 +9,12 @@ const photoPortfolios = (p: Photo): string[] =>
 
 /**
  * Manages the full photo data pipeline:
- * - Loads photos (static seed → backend swap)
+ * - Loads photos from the backend (empty until they arrive)
  * - Derives portfolio names, filtered photos, grid pool, and list pool
  * - Provides portfolio toggle with isolate-on-first-click behavior
  */
 export function usePhotos() {
-  // Seed with the static list for an instant first paint, then swap in the
-  // backend's published photos once they load.
-  const [photoList, setPhotoList] = useState<Photo[]>(staticPhotos);
+  const [photoList, setPhotoList] = useState<Photo[]>([]);
   useEffect(() => {
     let active = true;
     fetchPhotos().then((list) => {

@@ -48,7 +48,7 @@ export default function App() {
   };
 
   return (
-    <main className="h-screen overflow-hidden bg-background text-foreground selection:bg-primary selection:text-primary-foreground">
+    <main className="h-screen overflow-clip bg-background text-foreground selection:bg-primary selection:text-primary-foreground">
       <TopScrim expanded={portfoliosOpen} />
 
       <NavigationHeader

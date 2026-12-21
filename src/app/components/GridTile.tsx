@@ -44,6 +44,7 @@ export const GridTile = memo(function GridTile({ work, priority, style, isHovere
     <motion.button
       key={work.id}
       data-tile={work.id}
+      tabIndex={work.onScreen === false ? -1 : 0}
       // Mouse hover is tracked by GridView (only real pointer movement counts).
       // Focus counts only from the keyboard, so a clicked tile doesn't stay paused.
       onFocus={(e) => e.currentTarget.matches(":focus-visible") && onHover(work.id)}

@@ -88,8 +88,12 @@ export function GridView({ imagePool, isPaused, onSelect }: GridViewProps) {
         for (const t of tiles) {
           const c = bx * cols + t.col, r = by * rows + t.row;
           if (c + t.w <= c0 || c > c1 || r + t.h <= r0 || r > r1) continue;
+          // At least one cell of the tile shows, clear of the header.
+          const onScreen =
+            c + t.w > origin.c + 1 && c < origin.c + Math.floor(vp.w / pitch) &&
+            r + t.h > origin.r + 1 && r < origin.r + Math.floor(vp.h / pitch);
           out.push({
-            work: { ...t, id: `${t.id}@${bx},${by}` },
+            work: { ...t, id: `${t.id}@${bx},${by}`, onScreen },
             style: {
               position: "absolute" as const,
               left: c * pitch,
@@ -182,7 +186,8 @@ export function GridView({ imagePool, isPaused, onSelect }: GridViewProps) {
     >
       <div
         ref={viewportRef}
-        className="relative flex-1 touch-none overflow-hidden select-none"
+        // clip, not hidden: a hidden box still scrolls when a tile gets focus.
+        className="relative flex-1 touch-none overflow-clip select-none"
         onPointerDown={(e) => {
           dragged.current = false;
           controls.start(e);
