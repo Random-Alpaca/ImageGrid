@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import type { Photo } from "./_lib.js";
+import type { Photo } from "../src/types.js";
 
 // Colour + near-duplicate fingerprint for one photo, read from its small
 // thumbnail: `colour` is sharp's dominant colour, `hash` a 64-bit difference
