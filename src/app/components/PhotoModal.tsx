@@ -245,19 +245,25 @@ export function PhotoModal({ selected, isClosing, origin, exif, onClose }: Photo
             <figure
               ref={figure}
               style={{ opacity: 0 }}
-              className="relative mx-auto max-h-[38vh] w-full shrink-0 overflow-hidden bg-black shadow-2xl shadow-black/70 md:mx-0 md:max-h-[84vh] md:max-w-[calc(100%-390px-4rem)] md:w-auto"
+              className="relative mx-auto w-fit max-w-full shrink-0 overflow-hidden bg-black shadow-2xl shadow-black/70 md:mx-0 md:w-auto md:max-w-[calc(100%-390px-4rem)]"
               onClick={(e) => e.stopPropagation()}
             >
               {/* The tile's thumbnail is already cached, so it sizes the figure and
                   starts the animation at once; the full photo fades in over it. */}
               <img
                 src={sizedSrc(selected.src, selected.span)}
-                onLoad={flyIn}
+                onLoad={(e) => {
+                  // Size the photo from its shape, not the small thumbnail's pixels, so the
+                  // frame fits the photo exactly and no black bars show beside it.
+                  const img = e.currentTarget;
+                  img.style.setProperty("--r", String(img.naturalWidth / img.naturalHeight || 1));
+                  flyIn();
+                }}
                 onError={(e) => {
                   if (e.currentTarget.src !== selected.src) e.currentTarget.src = selected.src;
                 }}
                 alt={selected.alt}
-                className="block max-h-[40vh] w-full object-contain md:max-h-[84vh] md:w-auto md:max-w-full"
+                className="block h-auto max-w-full w-[min(90vw,calc(38vh*var(--r)))] md:w-[min(calc(100vw-390px-6rem),calc(84vh*var(--r)))]"
               />
               <img
                 src={selected.src}
