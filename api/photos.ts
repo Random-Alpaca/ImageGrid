@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { checkAuth, envStatus, getRedis, isValidList, PHOTOS_KEY, type Photo } from "./_lib.js";
+import { checkAuth, envStatus, getRedis, isValidList, PHOTOS_KEY } from "./_lib.js";
 import { addTones } from "./_tone.js";
+import type { Photo } from "../src/types.js";
 
 function safeParse(value: string): unknown {
   try {

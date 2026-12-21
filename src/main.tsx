@@ -1,10 +1,10 @@
 import { createRoot } from "react-dom/client";
-import App from "./app/App.tsx";
 import Admin from "./admin/Admin.tsx";
+import Gallery from "./gallery/Gallery.tsx";
 import "./styles/index.css";
 
-// Hidden, unlinked admin page for managing photos. Visit /admin directly.
+// The admin page is hidden and unlinked. Visit /admin directly.
 const path = window.location.pathname.replace(/\/+$/, "");
-const Root = path === "/admin" ? Admin : App;
+const Page = path === "/admin" ? Admin : Gallery;
 
-createRoot(document.getElementById("root")!).render(<Root />);
+createRoot(document.getElementById("root")!).render(<Page />);

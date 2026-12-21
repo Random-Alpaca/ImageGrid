@@ -42,9 +42,32 @@ request carries the correct passphrase. To enable it:
 How auth works: the passphrase is sent over HTTPS in an `Authorization: Bearer`
 header and compared on the server (constant-time) against `ADMIN_PASSWORD`. It is
 never stored in the browser or shipped in the JS bundle. `GET /api/photos` is
-public (the gallery needs it); `PUT /api/photos` and `POST /api/verify` require
-the passphrase.
+public (the gallery needs it); `PUT /api/photos`, `POST /api/verify` and
+`POST /api/generate` require the passphrase.
 
+## Where things live
+
+```
+index.html, src/main.tsx   the page: shows the gallery, or the admin page at /admin
+src/
+  types.ts                 what a photo is
+  photos.ts                the fallback photos
+  photoApi.ts              every call the site makes to its own backend
+  gallery/                 the public site
+    Gallery.tsx            start here: puts the header, grid, list and opened photo together
+    header/                the name, the view button and the categories panel
+    grid/                  the endless grid
+      gridLayout.ts        which photo goes in which square
+      usePanning.ts        dragging, scrolling and drifting
+      useVisibleTiles.ts   which squares are drawn right now
+    photo/                 an opened photo and its camera details
+  admin/                   the admin page: Login first, then Editor
+  styles/                  colours and fonts
+api/                       the backend: one file per address, helpers start with _
+```
+
+To run it on your computer: `pnpm install`, then `pnpm dev`. The `api/` functions only
+run on Vercel, so locally the gallery shows the fallback photos.
 
 ## Deployment Steps
 

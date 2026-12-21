@@ -1,6 +1,5 @@
 import { Redis } from "@upstash/redis";
-
-export type Photo = { src: string; title: string; caption: string; alt?: string; location?: string; portfolios?: string[]; colour?: string; hash?: string };
+import type { Photo } from "../src/types.js";
 
 export const PHOTOS_KEY = "portfolio:photos";
 
